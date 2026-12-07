@@ -138,9 +138,9 @@ int PRNumberStartLicks;    // # licks required on trial 1 in Progressive Ratio m
 int licksInSelection = 0;  // counts new licks since SELECTION entry (reset on entry)
 
 // SSRT stop-signal task (block B stop cue)
-bool SSDStaircase;           // true = diverging staircase, false = fixed-grid sampling
+bool SSDStaircase;           // true = staircase (successful stop: SSD one step longer, failed stop: one step shorter), false = fixed-grid sampling
 int SSDmin;                  // min stop-signal delay (ms)
-int SSDmax;                  // max stop-signal delay (ms); staircase starts here
+int SSDmax;                  // max stop-signal delay (ms)
 int SSDstep;                 // staircase / grid step (ms)
 int SSDCurrent = 0;          // this trial's SSD (ms from SELECTION onset to stop cue)
 bool stopCuePlayed = false;  // stop cue presented this trial?
@@ -807,7 +807,13 @@ void updateStateMachine() {
           outputEvent("#_CORRECT", millis(), 0);
           // CS- is not an animal mistake; badTrialsCounter and incorrectCounter not incremented
         }
-        if (correctSelection) handleCorrectOpto();
+        // Pavlovian opto: Reward on rewarded trials, Error on unrewarded trials (CS- or unrewarded CS+), Outcome on all
+        bool pavlRewarded = correctSelection && giveReward;  // same rule as shouldReward in PRE_REWARD
+        if (pavlRewarded) {
+          handleCorrectOpto();
+        } else {
+          handleErrorOpto();
+        }
         handleAnyOutcomeOpto();
         NextState = REWARD_DELAY;
       } else {
@@ -1427,10 +1433,12 @@ void fireErrorLight() {
   }
 }
 
-// Diverging SSD staircase: correct stop -> shorter SSD (easier); failed stop -> longer SSD (harder).
+// SSD staircase, starts halfway between SSDmin and SSDmax (set on trial 1 in incrementTrial).
+// Successful stop -> longer SSD (harder); failed stop -> shorter SSD (easier).
+// Converges near 50 percent successful stops (Verbruggen et al. 2019, eLife, doi 10.7554/eLife.46323).
 void updateSSDStaircase(bool success) {
   if (!SSDStaircase) return;
-  SSDCurrent += success ? -SSDstep : SSDstep;
+  SSDCurrent += success ? SSDstep : -SSDstep;
   if (SSDCurrent < SSDmin) SSDCurrent = SSDmin;
   if (SSDCurrent > SSDmax) SSDCurrent = SSDmax;
 }
@@ -1489,7 +1497,7 @@ void incrementTrial() {
   // --- SSRT stop-signal delay (taskStop only); SSDCurrent = SELECTION onset -> stop cue ---
   if (taskStop) {
     if (SSDStaircase) {
-      if (TrialNum == 1) SSDCurrent = (SSDmin + SSDmax) / 2;  // staircase starts in the middle or range
+      if (TrialNum == 1) SSDCurrent = (SSDmin + SSDmax) / 2;  // staircase starts in the middle of the range
       // else SSDCurrent persists; nudged in updateSSDStaircase() at each stop outcome
     } else {
       SSDCurrent = sampleSSDGrid();  // fixed sampling from [SSDmin..SSDmax]
@@ -1890,36 +1898,31 @@ void updateOptoStim() {
     }
   }
 
-  // AOM / driver modulation
+  // AOM or driver modulation on OptoModPin (power level); OptoPin gates the light on and off in both modes
   if (manualOptoTestActive) {
-    // manual test: bt handler manages OptoModPin
+    // manual test is running: the "bt" handler already wrote OptoModPin, do not overwrite it here
   } else if (OptoEnabled) {
-    if (OptoModContinuous) {
-      if (!duringOptoStim) {
-        analogWrite(OptoModPin, OptoMod * 2.56);
-      } else {
-        if (duringOptoStim && !optoTaperActive && ((long)timeInStim > (long)(OptoDelay + OptoDuration - OptoTaperOff))) {
-          optoTaperStartTime = millis();
-          optoTaperActive = true;
-        } else if (optoTaperActive) {
-          timeInTaper = millis() - optoTaperStartTime;
-          tmpOptoMod = round((1 - ((float)timeInTaper / OptoTaperOff)) * OptoMod);
-          analogWrite(OptoModPin, tmpOptoMod * 2.56);
-        }
+    if (duringOptoStim) {
+      // start the taper in the last OptoTaperOff ms of the stimulation, in both modulation modes
+      if (OptoTaperOff > 0 && !optoTaperActive && ((long)timeInStim > (long)(OptoDelay + OptoDuration - OptoTaperOff))) {
+        optoTaperStartTime = millis();  // only once per stimulation
+        optoTaperActive = true;
       }
+      if (optoTaperActive) {
+        timeInTaper = millis() - optoTaperStartTime;
+        if (timeInTaper > OptoTaperOff) timeInTaper = OptoTaperOff;  // never ramp below zero
+        tmpOptoMod = round((1 - ((float)timeInTaper / OptoTaperOff)) * OptoMod);  // linear ramp from OptoMod to 0
+        analogWrite(OptoModPin, tmpOptoMod * 2.56);  // percent to 0-256 PWM, 0-5 V after the power modulator
+      } else {
+        analogWrite(OptoModPin, OptoMod * 2.56);  // full power level during the stimulation
+      }
+    } else if (OptoModContinuous) {
+      analogWrite(OptoModPin, OptoMod * 2.56);  // AOM: keep the power level between stimulations, OptoPin (shutter) is closed
     } else {
-      if (duringOptoStim) {
-        if (optoTaperActive) {
-          analogWrite(OptoModPin, tmpOptoMod * 2.56);
-        } else {
-          analogWrite(OptoModPin, OptoMod * 2.56);
-        }
-      } else {
-        analogWrite(OptoModPin, 0);
-      }
+      analogWrite(OptoModPin, 0);  // LED driver or laser: no power between stimulations
     }
   } else {
-    analogWrite(OptoModPin, 0);
+    analogWrite(OptoModPin, 0);  // opto off: no modulation
   }
 }
 

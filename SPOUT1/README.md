@@ -1,152 +1,151 @@
 # SPOUT1, one-spout software
 
 - `teensy_firmware/teensy1spout/teensy1spout.ino`, one-spout state-machine firmware.
-- `matlab_GUI/SPOUT1.mlapp`, MATLAB App Designer GUI (`AppArduinoConnection.m` handles serial).
+- `matlab_GUI/SPOUT1.mlapp`, MATLAB App Designer GUI (`SPOUTConnect.m` handles serial, `func_set_tooltips_spout1.m` sets the hover help).
 
 **Tasks:** go/no-go, stop-signal, fixed-ratio, progressive-ratio, Pavlovian conditioning.
 Predefined settings: [settings repo, SPOUT1](https://github.com/spout-task/settings/tree/main/SPOUT1).
 
 ## GUI settings in `SPOUT1.mlapp`
 
-This section explains every field, switch, dropdown and button of the SPOUT1 GUI (see the screenshot in the
-[software README](https://github.com/spout-task/software)). The column Settings file gives the name of the
-parameter in a settings CSV file.
+A short explanation of every part of the GUI. The same text appears when you hover over a field in the GUI.
+Settings file gives the name of the parameter in a settings CSV file.
 
-How the GUI works:
-
-* The Teensy runs the task. The GUI sends each value to the Teensy as soon as you change it, and shows what the Teensy reports.
+* Each value is sent to the Teensy as soon as you change it.
 * Fields that do not apply to the selected task are greyed out.
 * Times are in milliseconds unless the label says otherwise.
-* Fields with Min, Max and Step size: for every trial (or block) the Teensy draws one value at random from Min, Min plus Step size, and so on up to Max. Set Min and Max to the same value for a fixed value.
-* The Teensy stores all settings in its EEPROM when you close the GUI with the window close button, and sends them back when the GUI starts. Close the GUI this way to keep your settings.
+* Min, Max and Step size: every trial (or block) gets a random value from Min to Max in steps of Step size.
+* Close the GUI with the window close button to store the settings on the Teensy.
 
 ### Running a session
 
-1. Upload `teensy1spout.ino` to the Teensy, close the Arduino serial monitor, and start `SPOUT1.mlapp`. The GUI finds the Teensy, checks that it runs the SPOUT1 firmware, and loads the settings stored on the Teensy.
-2. Press `Load settings` and pick a settings file. The GUI accepts a file whose name ends in `Settings.csv` and whose last row is `MATLAB Code,SPOUT1`, as in the settings file the GUI saves with every session. All values are sent to the Teensy.
-3. Type the `Subject name`. Loading settings clears the name, so type it after loading.
+1. Upload `teensy1spout.ino` to the Teensy and start `SPOUT1.mlapp`.
+2. Press `Load settings` and choose a settings file.
+3. Type the `Subject name`.
 4. Press `Start experiment`.
-5. The session ends automatically (see Automatically end session) or with one of the buttons under Manually end session.
-6. The data are saved in `Documents\Behavior_Data\<date>_<subject name>` on the computer, with `_run2`, `_run3` and so on added if the folder exists. The folder holds `_Events.csv`, `_Settings.csv`, `_Blocks.csv`, `_SyncPulses.csv` and `_ExtSyncPulses.csv`.
+5. The session ends automatically or with one of the end buttons. The data are saved in `Documents\Behavior_Data\<date>_<subject name>`.
 
 ### Tasks
 
-Exactly one of the four task switches at the top of Experimental parameters is on. Switching one on switches the others off.
-The labels for block A and block B change with the task.
+One task switch is on at a time.
+The labels of block A and block B change with the task, for example `Block Go` and `Block Nogo`.
 
-| Switch | Settings file | Block A | Block B |
-|---|---|---|---|
-| `Go-Nogo` | `taskGoNogo` | Go: lick at least `# Go licks` times within `Selection duration` | Nogo: do not lick for `Nogo duration` after the cue |
-| `Stop-signal` | `taskStop` | Reward: lick at least `# Selection licks` times within `Selection duration` | Stop: cue B (the stop cue) plays during the selection window; no new lick after the stop cue until the window ends |
-| `Ratio` | `taskRatio` | One trial type: reach the required number of licks within `Selection duration` | Not used, no blocks |
-| `Pavlovian` | `taskPavlovianCond` | CS+: cue A, rewarded with `Rewarded trials (%)` | CS minus: cue B, never rewarded |
-
-A trial runs through the ITI, the cue, the selection window (not in Pavlovian), the reward delay, the reward or no reward, and the outcome period.
-The state machine figure is in the [software README](https://github.com/spout-task/software).
-No lick in the selection window counts as an omission.
+| GUI field | Settings file | What it does |
+|---|---|---|
+| `Go-Nogo` | `taskGoNogo` | Go-Nogo task. Go: lick at least # Go licks times. Nogo: do not lick for Nogo duration. |
+| `Stop-signal` | `taskStop` | Stop-signal task. Reward: lick at least # Selection licks times. Stop: stop licking after the stop cue. |
+| `Ratio` | `taskRatio` | Ratio task. Make the required number of licks within Selection duration. |
+| `Pavlovian` | `taskPavlovianCond` | Pavlovian task. CS+ is rewarded with Rewarded trials (%), CS minus is never rewarded. |
 
 ### Experimental parameters
 
-| GUI field | Settings file | Unit | What it does | Tasks |
-|---|---|---|---|---|
-| `Trials per block` Min, Max | `MinBlock`, `MaxBlock` | trials | Sets Min and Max of block A and block B at once. | Go-Nogo, Stop-signal, Pavlovian |
-| `Block A` Min, Max (shown as `Block Go`, `Block Reward` or `Block CS+`) | `MinBlockA`, `MaxBlockA` | trials | Length of each block A, drawn at random between Min and Max for every new block. Blocks alternate A, B, A, B. | Go-Nogo, Stop-signal, Pavlovian |
-| `Block B` Min, Max (shown as `Block Nogo`, `Block Stop` or `Block CS-`) | `MinBlockB`, `MaxBlockB` | trials | Same for block B. | Go-Nogo, Stop-signal, Pavlovian |
-| `Trial start` | `SpoutStart` | Random, A, B | Block type of the first block of the session. | Go-Nogo, Stop-signal, Pavlovian |
-| `Block switch after correct` | `BlockSwitchAfterCorrectTrials` | off, on | Off: a block ends after its drawn number of trials. On: a block ends after its drawn number of correct trials, so incorrect trials and omissions make the block longer. | Go-Nogo, Stop-signal |
-| `ITI duration (ms)` Min, Max, Step size | `MinITI(ms)`, `MaxITI(ms)`, `ITIStep` | ms | Inter trial interval, drawn for every trial. Step size must be larger than 0. | All |
-| `ITI enforced non-lick` | `ITIisENL` | off, on | Off: licks during the ITI are only recorded. On: a lick during the ITI starts an ENL penalty; after the penalty, and once the lick has ended, the ITI starts again from the beginning. | All |
-| `ENL penalty (ms)` | `ENLPenaltyDuration` | ms | Duration of the ENL penalty. Active only when `ITI enforced non-lick` is on. | All |
-| `Cue duration (ms)` | `CueTime(ms)` | ms | Duration of the cue tone. Also the duration of the stop cue. | All |
-| `Cue penalty (ms)` | `CuePenalty(ms)` | ms | 0: licks during the cue are allowed. Larger than 0: a lick during the cue stops the cue, waits this long (and until the lick has ended), and restarts the trial from the ITI. | All |
-| `Selection duration (ms)` | `SelectionTime(ms)` | ms | Response window that starts when the cue ends. Go-Nogo Go trials and Ratio: the trial is correct as soon as enough licks are made. Stop-signal: the window always runs to the end and the trial is scored then. Not used for Nogo trials. | Go-Nogo, Stop-signal, Ratio |
-| `Fails until reward` | `FailsUntilReward` | trials | After this many failed trials in a row (incorrect or omission) the animal gets a free reward before the next trial. 0 switches it off. | Go-Nogo, Stop-signal, Ratio |
-| `Reward outcome (ms)` | `CorrectTime(ms)` | ms | Outcome period after a correct trial, rewarded or not, and after a CS+ trial. It starts when the valve closes. | All |
-| `No-rew outcome (ms)` | `IncorrectTime(ms)` | ms | Outcome period after an incorrect trial, an omission, or a CS minus trial. | All |
-| `Reward delay (ms)` | `RewardDelay(ms)` | ms | Wait between the correct response (in Pavlovian, the end of the cue) and the opening of the valve. | All |
-| `Rewarded trials (%)` | `RewardProbability` | percent | Chance that a correct trial is rewarded. Drawn at the start of each trial. CS minus trials are never rewarded. | All |
-| `Reward size` Min, Max, Step size | `MinReward(ms)`, `MaxReward(ms)`, `RewardStep` | ms | How long the valve opens, drawn for every trial. Use Calibration to convert it to a water volume. | All |
-| `# Go licks` | `GoNumberLicks` | licks | Go trials: licks needed within `Selection duration`. Fewer licks (but at least one) is an incorrect trial. | Go-Nogo |
-| `Nogo duration (ms)` | `NogoHoldDuration` | ms | Nogo trials: time after the cue the animal must not lick. Any lick, including one that started during the cue, makes the trial incorrect. | Go-Nogo |
-| `# Selection licks` | `StopNumberLicks` | licks | Stop-signal Reward trials: licks needed within `Selection duration`. | Stop-signal |
-| `Free reward trials (%)` | `RandomRewardProb` | percent | Share of trials replaced by an unannounced reward without a cue. 0 switches it off. | Pavlovian |
-| `Ratio type` | `RatioFixed` | Progressive, Fixed | Fixed: the same number of licks every trial. Progressive: the number grows every trial. | Ratio |
-| `# PR licks` | `PRNumberStartLicks` | licks | Progressive ratio: licks needed on trial 1. The requirement grows by about 22 percent per trial (exponential rate 0.2, Richardson and Roberts 1996), rounded. A start of 5 gives 5, 6, 7, 9, 11, 14, 17, 20 licks. | Ratio |
-| `# FR licks` | `FRNumberLicks` | licks | Fixed ratio: licks needed on every trial. | Ratio |
-| `Error light duration (ms)` | `DurationErrorLight` | ms | The error light turns on for this long after an incorrect trial, an omission or a failed stop. Not after a correct trial without reward. 0 switches it off. In SPOUT1 the error light pin is off by default; set `ErrorLightPin` in the sketch (see below). | Go-Nogo, Stop-signal, Ratio |
-| `SSD staircase` | `SSDStaircase` | off, on | Off: the stop onset is drawn at random for every Stop trial. On: the stop onset starts halfway between Min and Max, gets one Step size shorter after a successful stop and one Step size longer after a failed stop, within Min and Max. | Stop-signal |
-| `Stop onset (ms)` Min, Max, Step size | `SSDMin(ms)`, `SSDMax(ms)`, `SSDStep(ms)` | ms | Stop signal delay: time from the start of the selection window to the stop cue. It is capped at `Selection duration` minus `Cue duration`, so the stop cue always plays in full. | Stop-signal |
+| GUI field | Settings file | What it does |
+|---|---|---|
+| `Trials per block` Min, Max | `MinBlock`, `MaxBlock` | Sets Min and Max of both block types at once. |
+| `Block A` Min, Max | `MinBlockA`, `MaxBlockA` | Trials in each A block, drawn between Min and Max. |
+| `Block B` Min, Max | `MinBlockB`, `MaxBlockB` | Trials in each B block, drawn between Min and Max. |
+| `Trial start` | `SpoutStart` | Block type of the first block of the session. |
+| `Block switch after correct` | `BlockSwitchAfterCorrectTrials` | Off: a block ends after its number of trials. On: only correct trials count toward the block length. |
+| `ITI duration (ms)` Min, Max, Step size | `MinITI(ms)`, `MaxITI(ms)`, `ITIStep` | Time between trials, drawn between Min and Max in steps of Step size. |
+| `ITI enforced non-lick` | `ITIisENL` | On: a lick during the ITI starts an ENL penalty, after which the ITI starts again. |
+| `ENL penalty (ms)` | `ENLPenaltyDuration` | Duration of the ENL penalty. |
+| `Cue duration (ms)` | `CueTime(ms)` | Duration of the cue. |
+| `Cue penalty (ms)` | `CuePenalty(ms)` | Above 0: a lick during the cue waits this long and restarts the trial from the ITI. 0: licks are allowed. |
+| `Selection duration (ms)` | `SelectionTime(ms)` | Response window after the cue. No lick is an omission. |
+| `Fails until reward` | `FailsUntilReward` | Gives a free reward after this many failed trials in a row. 0 switches it off. |
+| `Reward outcome (ms)` | `CorrectTime(ms)` | Time after a correct trial before the next trial starts. |
+| `No-rew outcome (ms)` | `IncorrectTime(ms)` | Time after an incorrect trial or an omission before the next trial starts. |
+| `Reward delay (ms)` | `RewardDelay(ms)` | Time between the correct response and the reward. |
+| `Rewarded trials (%)` | `RewardProbability` | Chance that a correct trial is rewarded. CS minus is never rewarded. |
+| `Reward size` Min, Max, Step size | `MinReward(ms)`, `MaxReward(ms)`, `RewardStep` | Valve opening time, drawn between Min and Max in steps of Step size. |
+| `Error light duration (ms)` | `DurationErrorLight` | Time the error light is on after an incorrect trial, an omission or a failed stop. 0 switches it off. |
+| `# Go licks` | `GoNumberLicks` | Go trials: licks needed within Selection duration. |
+| `Nogo duration (ms)` | `NogoHoldDuration` | Nogo trials: time after the cue without licking. |
+| `# Selection licks` | `StopNumberLicks` | Stop-signal Reward trials: licks needed within Selection duration. |
+| `SSD staircase` | `SSDStaircase` | Off: stop onset drawn at random. On: starts halfway, one step longer after a successful stop, one step shorter after a failed stop. |
+| `Stop onset (ms)` Min, Max, Step size | `SSDMin(ms)`, `SSDMax(ms)`, `SSDStep(ms)` | Time from the start of the selection window to the stop cue. |
+| `Ratio type` | `RatioFixed` | Fixed: same number of licks every trial. Progressive: the number grows every trial. |
+| `# PR licks` | `PRNumberStartLicks` | Progressive ratio: licks needed on the first trial, growing about 22 percent per trial. |
+| `# FR licks` | `FRNumberLicks` | Fixed ratio: licks needed on every trial. |
+| `Free reward trials (%)` | `RandomRewardProb` | Pavlovian: share of trials with a reward but no cue. 0 switches it off. |
 
 ### Execute experiment
 
 | GUI field | Settings file | What it does |
 |---|---|---|
-| `Event`, `Block`, `Run Time` | | Current task state, current block type, and time since start in seconds. |
-| `Load settings` | | Loads a settings file into the GUI and sends all values to the Teensy. |
-| `Start experiment` | | Starts the session. |
-| `Delay start session (sec)` | `TaskStartDelay` | Seconds between `Start experiment` and the first trial. Sync pulses already run during this time, for example to record a baseline. |
-| `Subject name` | `AnimalName` | Used for the data folder and file names. Without a name, the files are saved as `noName`. |
-| `Rewards` | `MaxRewards` | Ends the session after this many rewards. |
-| `Trials` | `MaxTrials` | Ends the session after this many trials. |
-| `Time (min)` | `Timeout(min)` | Ends the session after this many minutes. |
-| `Omissions` | `MaxOmissions` | Ends the session after this many omissions in a row. |
-| `End of trial` | | Ends the session when the current trial is over. |
-| `End of block` | | Ends the session when the current block is over. |
-| `Immediate stop` | | Ends the session at once. The files are saved with `Bad` in the name, because the summary of the last block is missing. |
-| `Re-save data` | | Saves the session again in a new folder, for example after you add a missing subject name. |
-
-For the four automatic limits, 0 switches the limit off. When a limit is reached, the session ends at the start of the next trial.
-The settings file of the session records what ended it in the row `Stopped by`.
+| `Event` |  | Current task state. |
+| `Block` |  | Current block type. |
+| `Run Time` |  | Time since the session started, in seconds. |
+| `Load settings` |  | Loads a settings file and sends all values to the Teensy. |
+| `Start experiment` |  | Starts the session. |
+| `Delay start session (sec)` | `TaskStartDelay` | Seconds between Start experiment and the first trial. |
+| `Subject name` | `AnimalName` | Name used for the data folder and files. Type it after loading settings. |
+| `Rewards` | `MaxRewards` | Ends the session after this many rewards. 0 switches it off. |
+| `Trials` | `MaxTrials` | Ends the session after this many trials. 0 switches it off. |
+| `Time (min)` | `Timeout(min)` | Ends the session after this many minutes. 0 switches it off. |
+| `Omissions` | `MaxOmissions` | Ends the session after this many omissions in a row. 0 switches it off. |
+| `End of trial` |  | Ends the session after the current trial and saves the data. |
+| `End of block` |  | Ends the session after the current block and saves the data. |
+| `Immediate stop` |  | Ends the session now and saves the data with Bad in the file names. |
+| `Re-save data` |  | Saves the session again in a new folder. |
 
 ### Manual triggering
 
 | GUI field | Settings file | What it does |
 |---|---|---|
-| `Licks`, `Manual rewards`, `Reset` | | Lick counter and manual reward counter. `Reset` sets both to 0. Licks are counted also when no session runs, which is useful to test the lick detector. |
-| `Cue frequency (hz)` left and right (shown as `Cue Go` and `Cue Nogo`, and so on) | `ACueFreq(hz)`, `BCueFreq(hz)` | Tone frequency of cue A and cue B. |
-| `Cue` buttons | | Play cue A or cue B for `Cue duration`. |
-| `Cues instructed` | `CuesInstructed` | Off: both cues play on both speaker pins. On: cue A plays only on speaker pin A (pin 2) and cue B only on speaker pin B (pin 15). Keep it off on the default rig with one speaker, otherwise cue B is silent. |
-| `Reward` | | Opens the valve once, for the current reward size. |
-| `Trigger cue and manual reward` | | On: `Reward` also plays cue A. Not saved in the settings. |
-| `Solenoid duration (ms)` | | Valve opening time for calibration. Changing it also sets `Reward size` Min and Max to this value, so set the reward size again (or load the settings again) after calibrating. |
-| `Calibrate` | | Opens the valve 100 times for `Solenoid duration`, with equal closed time in between. Press again to stop. Weigh the water and divide by 100 to get the volume per reward. |
+| `Licks` |  | Licks since the last reset. |
+| `Manual rewards` |  | Manual rewards since the last reset. |
+| `Reset` |  | Sets the lick and manual reward counters to 0. |
+| `Cue frequency (hz)` cue A | `ACueFreq(hz)` | Tone frequency of cue A. |
+| `Cue frequency (hz)` cue B | `BCueFreq(hz)` | Tone frequency of cue B. |
+| `Cue` cue A |  | Plays cue A. |
+| `Cue` cue B |  | Plays cue B. |
+| `Cues instructed` | `CuesInstructed` | Off: both cues play on both speakers. On: cue A only on speaker A, cue B only on speaker B. |
+| `Reward` |  | Gives one reward of the current reward size. |
+| `Trigger cue and manual reward` |  | On: a manual reward also plays the cue. |
+| `Solenoid duration (ms)` |  | Valve opening time for calibration. Also sets Reward size Min and Max to this value. |
+| `Calibrate` |  | Opens the valve 100 times for Solenoid duration. Press again to stop. |
 
-### Session information and Trial performance
+### Session information
 
-`Trial in block`, `Reward in block` (rewards so far, and the drawn block length), `Num trials`, `Num blocks`, `Num rewards` and `Free rewards` count the session so far.
-`Reward prob` shows 100 when the current trial will be rewarded if correct, and 0 when not. `Reward size` shows the valve time of the current trial.
-The Trial performance plot shows one column per trial: block A and block B trials with their licks and outcome, and rows for optogenetic stimulation (`Opto`), ENL penalties (`ENL p`), cue penalties (`Cue p`) and free rewards (`Free r`).
+| GUI field | Settings file | What it does |
+|---|---|---|
+| `Trial in block` |  | Trial number in the current block. |
+| `Reward in block` |  | Rewards in the current block, and the length of the block. |
+| `Num trials` |  | Trials in the session so far. |
+| `Num blocks` |  | Blocks in the session so far. |
+| `Num rewards` |  | Rewards in the session so far. |
+| `Free rewards` |  | Free rewards in the session so far. |
+| `Reward prob` |  | 100 if the current trial is rewarded when correct, 0 if not. |
+| `Reward size` |  | Valve opening time of the current trial. |
+| `Trial performance` |  | One column per trial with licks and outcome, plus rows for stimulation, penalties and free rewards. |
 
 ### Optogenetics parameters
 
-All fields are greyed out until `Optogenetic stimulation` is on.
-
-| GUI field | Settings file | Unit | What it does |
-|---|---|---|---|
-| `Optogenetic stimulation` | `Opto` | off, on | Main switch. Switching it off also clears all boxes under Stimulation during. |
-| `Block switch` | `OptoDuringBlockSwitch` | box | Stimulate at the start of the ITI of the first trial of each new block. |
-| `ITI` | `OptoDuringITI` | box | Stimulate at the start of the ITI. Not on the first trial of the session. |
-| `Cue` | `OptoDuringCue` | box | Stimulate at cue onset. The stimulation stops early at a cue penalty lick or when the outcome starts. |
-| `Outcome` | `OptoDuringOutcome` | box | Stimulate at the start of the outcome period of every trial, whatever the outcome. |
-| `Reward` | `OptoDuringConsumption` | box | Stimulate when the valve opens on a rewarded correct trial. |
-| `Error` | `OptoDuringError` | box | Stimulate at the start of the outcome period after an incorrect trial, an omission or a failed stop. |
-| `Trials with stimulation (%)` | `OptoProbability` | percent | Chance that a stimulation opportunity is used. |
-| `Correct trials before stimulation` | `CorrectTrialsBeforeOpto` | trials | Number of correct trials in the current block before stimulation can start. 0 allows stimulation from the first trial. Does not apply to `Block switch`. |
-| `Stimulation delay (ms)` | `OptoDelay(ms)` | ms | Time from the trigger event to light on. |
-| `In block` | `AllowMultiStimBlock` | box | Off: at most one stimulation per block. On: stimulation is possible on every trial. |
-| `ENL penalty` | `AllowMultiStimITI` | box | With `ITI`: stimulate again each time the ITI restarts after an ENL penalty. |
-| `Cue penalty` | `AllowMultiStimCue` | box | With `Cue`: stimulate again each time the cue restarts after a cue penalty. |
-| `Continuous stimulation` | `ContinuousOpto` | box | On: the light stays on for the whole `Stimulation duration`. Off: pulses set by `Pulse duration` and `Stimulation frequency`. |
-| `Stimulation duration (ms)` | `OptoDuration(ms)` | ms | Total duration of one stimulation. |
-| `Pulse duration (ms)` | `PulseDuration(ms)` | ms | Duration of one light pulse. Must be shorter than 1000 divided by the frequency. |
-| `Stimulation frequency (Hz)` | `OptoFrequency(Hz)` | Hz | Pulse rate. |
-| `Test stimulation` | | off, on | Turns the light on until switched off, to test the laser or LED. Not saved in the settings. |
-| `Power modulation (%)` | `OptoModulation` | percent | Level of the analog output on `OptoModPin` (pin 9), in percent of full scale, read by the [optogenetics power modulator](https://github.com/spout-task/hardware/tree/main/optogenetics_power_modulator). |
-| `Constant modulation` | `OptoModContinuous` | off, on | Off: the power level is output only during stimulation, for example for an LED driver. On: the power level is output all the time while optogenetics is on, for example for an AOM that must stay warm; the light itself is switched by `OptoPin`. |
-| `Taper stimulation off (ms)` | `OptoTaperOff(ms)` | ms | The last part of each stimulation in which the power ramps down linearly to zero. Works with `Constant modulation` on. |
-| `Add distraction light` | `AddRandomOptoLight` | box | Flashes a light on `RandomLightPin` (pin 21) during the whole session, 500 ms on and 0.1 to 1 s off at random, to mask the stimulation light. |
-
-A trial gets at most one stimulation. With several boxes checked under Stimulation during, the first chance in the trial is used.
+| GUI field | Settings file | What it does |
+|---|---|---|
+| `Optogenetic stimulation` | `Opto` | Switches optogenetics on or off. |
+| `Block switch` | `OptoDuringBlockSwitch` | Stimulates in the ITI of the first trial of each new block. |
+| `ITI` | `OptoDuringITI` | Stimulates at the start of the ITI. |
+| `Cue` | `OptoDuringCue` | Stimulates at cue onset. |
+| `Outcome` | `OptoDuringOutcome` | Stimulates at the start of the outcome period of every trial. |
+| `Reward` | `OptoDuringConsumption` | Stimulates when the valve opens on a rewarded trial. |
+| `Error` | `OptoDuringError` | Stimulates after an incorrect trial, an omission or a failed stop. Pavlovian: after a trial without reward. |
+| `Trials with stimulation (%)` | `OptoProbability` | Chance that a stimulation opportunity is used, in percent. |
+| `Correct trials before stimulation` | `CorrectTrialsBeforeOpto` | Correct trials in the current block before stimulation can start. 0: from the first trial. |
+| `Stimulation delay (ms)` | `OptoDelay(ms)` | Time from the trigger event to light on. |
+| `In block` | `AllowMultiStimBlock` | Off: at most one stimulation per block. On: every trial can be stimulated. |
+| `ENL penalty` | `AllowMultiStimITI` | Stimulates again when the ITI restarts after an ENL penalty. |
+| `Cue penalty` | `AllowMultiStimCue` | Stimulates again when the cue restarts after a cue penalty. |
+| `Continuous stimulation` | `ContinuousOpto` | On: light on for the whole stimulation. Off: pulses. |
+| `Stimulation duration (ms)` | `OptoDuration(ms)` | Total duration of one stimulation. |
+| `Pulse duration (ms)` | `PulseDuration(ms)` | Duration of one light pulse. |
+| `Stimulation frequency (Hz)` | `OptoFrequency(Hz)` | Pulse rate. |
+| `Test stimulation` |  | Turns the light on until switched off, to test the light source. |
+| `Power modulation (%)` | `OptoModulation` | Power level of the light, in percent. |
+| `Constant modulation` | `OptoModContinuous` | Off: power level only during stimulation, for an LED driver or laser. On: power level all the time, for an AOM. |
+| `Taper stimulation off (ms)` | `OptoTaperOff(ms)` | Last part of each stimulation in which the power ramps down to zero. |
+| `Add distraction light` | `AddRandomOptoLight` | Flashes a separate light at random during the session to mask the stimulation light. |
 
 ## Pins and options in `teensy1spout.ino`
 

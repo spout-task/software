@@ -124,6 +124,7 @@ int RewardProb;                 // probability of reward being dispensed if corr
 int RewardProbList[100];        // reward probability list in steps of 1
 bool giveReward = false;            // will we give reward this trial or not (correct spout)
 bool giveRewardIncorrect = false;   // will we give reward if incorrect spout (converse probability)
+bool rewardLeftSpout = true;        // spout that gives this trial's reward: true = left, false = right
 bool correctSelection = false;      // current trial reward or noreward
 
 // Free Reward
@@ -995,6 +996,28 @@ void updateStateMachine() {
         correctSelection = true;
         CorrectTrialCount++;
         lastTrial = true;
+        // Pavlovian opto: at most one of Reward (rewarded trials), Error (unrewarded trials) or Outcome (all trials)
+        bool pavlOptoAllowed = (optoBlockDone == false) && (optoTrialDone == false) &&
+                               ((numCorrectTrialsBeforeOpto == 0) || (CorrectTrialCount >= numCorrectTrialsBeforeOpto));
+        if (OptoActiveDuringConsumption && giveReward && pavlOptoAllowed && (random(100) < OptoStimProb)) {
+          optoTrialDone = true;
+          optoTriggeredConsumption = true;  // fires when the valve opens (REWARD)
+          if (!AllowMultiOptoStimBlock) optoBlockDone = true;
+        }
+        pavlOptoAllowed = (optoBlockDone == false) && (optoTrialDone == false) &&
+                          ((numCorrectTrialsBeforeOpto == 0) || (CorrectTrialCount >= numCorrectTrialsBeforeOpto));
+        if (OptoActiveDuringError && !giveReward && pavlOptoAllowed && (random(100) < OptoStimProb)) {
+          optoTrialDone = true;
+          optoTriggeredError = true;  // fires at the start of the outcome period (CONSUMPTION)
+          if (!AllowMultiOptoStimBlock) optoBlockDone = true;
+        }
+        pavlOptoAllowed = (optoBlockDone == false) && (optoTrialDone == false) &&
+                          ((numCorrectTrialsBeforeOpto == 0) || (CorrectTrialCount >= numCorrectTrialsBeforeOpto));
+        if (OptoActiveDuringAnyOutcome && pavlOptoAllowed && (random(100) < OptoStimProb)) {
+          optoTrialDone = true;
+          optoTriggeredAnyOutcome = true;  // fires at the start of the outcome period (CONSUMPTION)
+          if (!AllowMultiOptoStimBlock) optoBlockDone = true;
+        }
         serialOutBuffer += "Reward in block";
         serialOutBuffer += '\t';
         serialOutBuffer += CorrectTrialCount;
@@ -1491,6 +1514,8 @@ void updateStateMachine() {
 
       // define next state: use giveReward for correct, giveRewardIncorrect for incorrect spout
       bool shouldReward = correctSelection ? giveReward : giveRewardIncorrect;
+      // reward comes from the licked spout: block spout if correct, other spout if incorrect
+      rewardLeftSpout = correctSelection ? (BlockType == LEFT_BLOCK) : (BlockType == RIGHT_BLOCK);
       if (shouldReward) {
         NextState = REWARD;
         BlockRewardCounter += 1;
@@ -1562,8 +1587,8 @@ void updateStateMachine() {
 
     // new state
     if (enteredNewState) {
-      // give reward
-      if (BlockType == LEFT_BLOCK) {
+      // give reward on the licked spout (see rewardLeftSpout in PRE_REWARD)
+      if (rewardLeftSpout) {
         digitalWrite(LeftRewardPin, HIGH);
         digitalWrite(LeftRewardIndicatorPin, HIGH);
         Num_Reward = Num_Reward + 1;
@@ -1580,8 +1605,8 @@ void updateStateMachine() {
       }
     }
 
-    // stop reward
-    if (BlockType == LEFT_BLOCK) {
+    // stop reward on the same spout
+    if (rewardLeftSpout) {
       if ((millis() - RewardStartTime) > RewardLeftCurrentSize) {
         // stop left reward
         digitalWrite(LeftRewardPin, LOW);
@@ -1593,7 +1618,7 @@ void updateStateMachine() {
         serialOutBuffer += Num_Reward;
         serialOutBuffer += '\n';  // 1 new line -> for updateSerialOutput to know when to cut
       }
-    } else if (BlockType == RIGHT_BLOCK) {
+    } else {
       if ((millis() - RewardStartTime) > RewardRightCurrentSize) {
         // stop right reward
         digitalWrite(RightRewardPin, LOW);
@@ -2018,7 +2043,9 @@ void incrementTrial() {
   }
 
   // Check if we should switch to new block (or starting task) - both normal LLLR and 2ABT tasks
-  if (task2ABT) {  // 2ABT: Markov reversal with refractory period
+  if (TrialNum == 1) {  // first block: always initialize, 2ABT included (sets Trial start side and BlockNum 1)
+    switchBlock();
+  } else if (task2ABT) {  // 2ABT: Markov reversal with refractory period
     int currentMin = (BlockType == LEFT_BLOCK) ? minBlockLeft : minBlockRight;
     int currentMax = (BlockType == LEFT_BLOCK) ? maxBlockLeft : maxBlockRight;
     if (currentMax == 0) {
@@ -2037,8 +2064,6 @@ void incrementTrial() {
       }
     }
     // else: still in refractory period, no reversal possible
-  } else if (TrialNum == 1) {  // first block: always initialize
-    switchBlock();
   } else if (BlockLength > 0) {
     // BlockSwitchAfterCorrectTrials == false (default):
     //   Switch when TrialInBlock > BlockLength (count all trials).
@@ -2323,7 +2348,7 @@ void outputTrialState() {
     duration = ReactionTime;
   } else if (CurrentState == REWARD) {
     stateName = "REWARD";
-    if (BlockType == RIGHT_BLOCK) {
+    if (!rewardLeftSpout) {  // duration of the valve that actually opens
       duration = RewardRightCurrentSize;
     } else {
       duration = RewardLeftCurrentSize;
@@ -2530,53 +2555,31 @@ void updateOptoStim() {
     }
   }
 
-  // apply AOM or driver modulation
+  // AOM or driver modulation on OptoModPin (power level); OptoPin gates the light on and off in both modes
   if (manualOptoTestActive) {
-    // manual test is running — the "bt" handler already wrote the correct value;
-    // skip the main-loop management so it cannot clobber OptoModPin
-  } else if (OptoEnabled) {  // this is an opto session
-
-    if (OptoModContinuous) {  // continuous AOM or led during opto
-      // AOM mode: always drive the modulation pin at OptoMod level
-      // (existing behavior — keep pre-armed between trials, taper during stim)
-      if (!duringOptoStim) {
-        analogWrite(OptoModPin, OptoMod * 2.56);
-      } else if (duringOptoStim) {
-        // if we are stimulating, start keeping an eye on tapering off
-        if (duringOptoStim && !optoTaperActive && ((long)timeInStim > (long)(OptoDelay + OptoDuration - OptoTaperOff))) {
-          // state 2) first time we start tapering off, we only get here once per opto stim
-          optoTaperStartTime = millis();
-          optoTaperActive = true;
-
-        } else if (optoTaperActive) {
-          // state 3) taper off stimulation if needed
-          // how long are we in taper off mode?
-          timeInTaper = millis() - optoTaperStartTime;
-          // calculate what the current opto modulation should be
-          tmpOptoMod = round((1 - ((float)timeInTaper / OptoTaperOff)) * OptoMod);
-          // write that value
-          analogWrite(OptoModPin, tmpOptoMod * 2.56);  // user sets percentage - convert to 0-256 to drive 0-5 V -  round(256 * (OptoMod / 100))
-        }
+    // manual test is running: the "bt" handler already wrote OptoModPin, do not overwrite it here
+  } else if (OptoEnabled) {
+    if (duringOptoStim) {
+      // start the taper in the last OptoTaperOff ms of the stimulation, in both modulation modes
+      if (OptoTaperOff > 0 && !optoTaperActive && ((long)timeInStim > (long)(OptoDelay + OptoDuration - OptoTaperOff))) {
+        optoTaperStartTime = millis();  // only once per stimulation
+        optoTaperActive = true;
       }
-
-    } else {
-      // LED driver mode: only drive the pin DURING opto stim
-      if (duringOptoStim) {
-        if (optoTaperActive) {
-          // taper logic unchanged...
-          analogWrite(OptoModPin, tmpOptoMod * 2.56);
-        } else {
-          analogWrite(OptoModPin, OptoMod * 2.56);
-        }
+      if (optoTaperActive) {
+        timeInTaper = millis() - optoTaperStartTime;
+        if (timeInTaper > OptoTaperOff) timeInTaper = OptoTaperOff;  // never ramp below zero
+        tmpOptoMod = round((1 - ((float)timeInTaper / OptoTaperOff)) * OptoMod);  // linear ramp from OptoMod to 0
+        analogWrite(OptoModPin, tmpOptoMod * 2.56);  // percent to 0-256 PWM, 0-5 V after the power modulator
       } else {
-        // NOT during stim → keep pin at 0
-        analogWrite(OptoModPin, 0);
+        analogWrite(OptoModPin, OptoMod * 2.56);  // full power level during the stimulation
       }
+    } else if (OptoModContinuous) {
+      analogWrite(OptoModPin, OptoMod * 2.56);  // AOM: keep the power level between stimulations, OptoPin (shutter) is closed
+    } else {
+      analogWrite(OptoModPin, 0);  // LED driver or laser: no power between stimulations
     }
-
-  } else if (!OptoEnabled) {
-    // turn off opto modulation
-    analogWrite(OptoModPin, 0);
+  } else {
+    analogWrite(OptoModPin, 0);  // opto off: no modulation
   }
 }
 

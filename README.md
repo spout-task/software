@@ -5,8 +5,8 @@ into `SPOUT1/` (one spout) and `SPOUT2/` (two spouts); each contains its Teensy 
 and its MATLAB GUI.
 
 ```
-SPOUT1/  teensy_firmware/teensy1spout/ (teensy1spout.ino)   matlab_GUI/ (SPOUT1.mlapp + AppArduinoConnection.m)
-SPOUT2/  teensy_firmware/teensy2spout/ (teensy2spout.ino)   matlab_GUI/ (SPOUT2.mlapp + AppArduinoConnection.m)
+SPOUT1/  teensy_firmware/teensy1spout/ (teensy1spout.ino)   matlab_GUI/ (SPOUT1.mlapp + SPOUTConnect.m + func_set_tooltips_spout1.m)
+SPOUT2/  teensy_firmware/teensy2spout/ (teensy2spout.ino)   matlab_GUI/ (SPOUT2.mlapp + SPOUTConnect.m + func_set_tooltips_spout2.m)
 ```
 
 ## Firmware
@@ -36,8 +36,8 @@ Predefined settings for each task live in the separate [settings](https://github
 
 ## MATLAB graphical user interfaces
 `SPOUTn.mlapp` (MATLAB App Designer) connects to the Teensy, loads a task settings file,
-sets parameters, runs the session, and reports performance live. `AppArduinoConnection.m`
-handles the serial link.
+sets parameters, runs the session, and reports performance live. `SPOUTConnect.m`
+handles the serial link, and `func_set_tooltips_spoutN.m` shows a short help text when you hover over a field.
 
 ### SPOUT1 and SPOUT2 GUIs
 

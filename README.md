@@ -32,7 +32,7 @@ Predefined settings for each task live in the separate [settings](https://github
 <p align="center">
   <img src="SPOUT2_state_machine.png" alt="SPOUT2 state machine">
 </p>
-<p align="center"><em>SPOUT2 state machine (two spouts), with the extra delay and start cue states and their penalties. Yellow arrows are Delayed-reponse task and green arrows Pavlovian task specific transitions, pink represents penalties, and blue represents optogenetics stimulation.</em></p>
+<p align="center"><em>SPOUT2 state machine (two spouts), with the extra delay and start cue states and their penalties. Yellow arrows are Delayed-response task and green arrows Pavlovian task specific transitions, pink represents penalties, and blue represents optogenetics stimulation.</em></p>
 
 ## MATLAB graphical user interfaces
 `SPOUTn.mlapp` (MATLAB App Designer) connects to the Teensy, loads a task settings file,
@@ -44,7 +44,7 @@ handles the serial link.
 <p align="center">
   <img src="SPOUT1.png" alt="SPOUT1 GUI">
 </p>
-<p align="center"><em>SPOUT1 graphical user interface (two spouts). GUI allows to choose different tasks and change task variables.</em></p>
+<p align="center"><em>SPOUT1 graphical user interface (one spout). GUI allows to choose different tasks and change task variables.</em></p>
 
 <p align="center">
   <img src="SPOUT2.png" alt="SPOUT2 GUI">
